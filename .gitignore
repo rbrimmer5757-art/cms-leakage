@@ -1,0 +1,23 @@
+# Python
+venv/
+__pycache__/
+*.pyc
+*.pyo
+
+# Data files (large, sourced externally)
+*.csv
+*.CSV
+*.xlsx
+*.XLSX
+*.zip
+*.ZIP
+*.json
+
+# Output reports
+output/
+
+# IDE / OS
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
