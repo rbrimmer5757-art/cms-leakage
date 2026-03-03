@@ -246,24 +246,24 @@ def create_views(engine):
         FROM pharmacy_counts
     )
     SELECT
-        p.affiliated_health_system,
-        p.system_state,
-        p.system_type,
+        p.health_system,
+        p.state,
+        p.hospital_type,
         p.prescribers,
-        p.total_specialty_spend,
+        p.specialty_spend_m,
         COALESCE(m.maturity_tier, 'No Program')                           AS maturity_tier,
         COALESCE(m.active_pharmacy_count, 0)                              AS active_pharmacy_count,
         COALESCE(m.est_current_capture, 0.02)                             AS est_current_capture,
         GREATEST(0, 0.30 - COALESCE(m.est_current_capture, 0.02))        AS incremental_capture_pct,
-        ROUND(p.total_specialty_spend
+        ROUND(p.specialty_spend_m
               * GREATEST(0, 0.30 - COALESCE(m.est_current_capture, 0.02))
-              * 0.25 * 0.15 / 1e6, 2)                                    AS pipeline_contract_value_m
+              * 0.25 * 0.15, 2)                                           AS pipeline_contract_value_m
     FROM v_opportunity_by_system p
     LEFT JOIN maturity m
            ON LOWER(TRIM(
-                  CASE WHEN p.affiliated_health_system ~* '\\s+d/b/a\\s+'
-                  THEN REGEXP_REPLACE(p.affiliated_health_system, '\\s+[dD]/[bB]/[aA]\\s+.*$', '')
-                  ELSE p.affiliated_health_system END
+                  CASE WHEN p.health_system ~* '\\s+d/b/a\\s+'
+                  THEN REGEXP_REPLACE(p.health_system, '\\s+[dD]/[bB]/[aA]\\s+.*$', '')
+                  ELSE p.health_system END
               )) = m.entity_key
     ORDER BY pipeline_contract_value_m DESC
     """

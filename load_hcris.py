@@ -454,18 +454,24 @@ def create_views(engine):
         (hc.hospital_type ILIKE '%critical access%'
          OR hc.hospital_type ILIKE '%rural emergency%') AS is_rural,
         -- Ownership category for market segmentation
+        -- Note: 340B eligibility requires nonprofit or government ownership,
+        -- so CMS "Proprietary" tags on 340B entities are data errors.
         CASE
             WHEN hc.hospital_ownership ILIKE '%voluntary non-profit%'
               OR hc.hospital_ownership ILIKE '%nonprofit%'       THEN 'Nonprofit'
-            WHEN hc.hospital_ownership ILIKE '%proprietary%'
-              OR hc.hospital_ownership ILIKE '%for profit%'
-              OR hc.hospital_ownership ILIKE '%investor%'        THEN 'For-Profit'
             WHEN hc.hospital_ownership ILIKE '%government%'
               OR hc.hospital_ownership ILIKE '%state%'
               OR hc.hospital_ownership ILIKE '%county%'
               OR hc.hospital_ownership ILIKE '%federal%'
               OR hc.hospital_ownership ILIKE '%municipal%'       THEN 'Government'
+            WHEN hc.hospital_ownership ILIKE '%proprietary%'
+              OR hc.hospital_ownership ILIKE '%for profit%'
+              OR hc.hospital_ownership ILIKE '%investor%'        THEN 'Nonprofit'
             WHEN hc.hospital_ownership IS NOT NULL               THEN 'Other'
+            -- No CMS hospital match: infer from 340B entity type
+            WHEN ec.entity_type IN ('FQHCLA','FQHC638','STD','TB','BL','UI','NH')
+              OR ec.entity_type LIKE 'RW%%'                      THEN 'Government'
+            WHEN ec.entity_type IS NOT NULL                      THEN 'Nonprofit'
             ELSE NULL
         END                                         AS ownership_category
     FROM entity_ccn ec
@@ -502,9 +508,8 @@ def create_views(engine):
         print(f"  Critical Access (CAH): {row[2]:,} | Teaching: {row[3]:,}")
 
         r = conn.execute(text("""
-            SELECT ownership_category, COUNT(*) entities
+            SELECT COALESCE(ownership_category, 'Unclassified') as cat, COUNT(*) entities
             FROM v_340b_hospital_profile
-            WHERE ownership_category IS NOT NULL
             GROUP BY ownership_category ORDER BY entities DESC
         """))
         print("\n  340B entities by ownership:")
